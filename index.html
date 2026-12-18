@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>NoteWall</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://www.googleapis.com; img-src 'self' blob:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'none'" />
+  <meta name="referrer" content="no-referrer" />
+  <meta name="theme-color" content="#f4f5f7" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#111317" media="(prefers-color-scheme: dark)" />
+  <meta name="description" content="Your NoteWall notes on your phone." />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="icon" href="icon-192.png" />
+  <link rel="apple-touch-icon" href="icon-192.png" />
+  <meta name="apple-mobile-web-app-title" content="NoteWall" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <section id="welcome" hidden>
+    <img src="icon-192.png" alt="" width="84" height="84" />
+    <h1>NoteWall</h1>
+    <p>Your notes from your PC, on your phone. Sign in with the Google account you connected in NoteWall (Settings → Phone).</p>
+    <button type="button" id="welcome-go" class="btn primary">Sign in with Google</button>
+    <p id="welcome-off" class="bad-text" hidden>This page isn’t set up yet: it’s missing its Google client ID (config.js).</p>
+    <p id="welcome-error" class="bad-text" role="alert"></p>
+    <p class="small">NoteWall only sees its own folder in your Google Drive, never your other files. <a href="privacy.html">Privacy</a></p>
+  </section>
+
+  <main id="main" hidden>
+    <header id="top">
+      <div class="bar">
+        <select id="wall" aria-label="Wall"></select>
+        <button type="button" id="search-open" class="icon" aria-label="Search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7" /><path d="m20 20-4-4" /></svg></button>
+        <button type="button" id="sync" aria-label="Sync"><i></i></button>
+      </div>
+      <input id="search" type="search" placeholder="Search notes" aria-label="Search notes" autocomplete="off" hidden />
+      <nav id="subjects" aria-label="Subjects"></nav>
+    </header>
+    <div id="notice" role="status" hidden><span id="notice-text"></span><button type="button" id="notice-go" class="btn"></button></div>
+    <div id="board"></div>
+    <button type="button" id="add" aria-label="New note"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" /></svg></button>
+  </main>
+
+  <dialog id="editor" aria-label="Note">
+    <header class="bar">
+      <button type="button" class="icon" data-back aria-label="Close"><svg viewBox="0 0 24 24"><path d="m15 5-7 7 7 7" /></svg></button>
+      <select id="e-subject" aria-label="Subject"></select>
+      <button type="button" id="e-pin" class="icon" aria-label="Pin"><svg viewBox="0 0 24 24"><path d="M12 17v5" /><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V17h14v-1.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z" /></svg></button>
+      <button type="button" id="e-done" class="icon" aria-label="Done"><svg viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5" /></svg></button>
+      <button type="button" id="e-delete" class="icon" aria-label="Move to trash"><svg viewBox="0 0 24 24"><path d="M3 6h18" /><path d="M8 6V4h8v2" /><path d="M19 6l-1 14H6L5 6" /></svg></button>
+    </header>
+    <div class="page">
+      <input id="e-title" placeholder="Title" maxlength="200" aria-label="Title" autocomplete="off" />
+      <textarea id="e-body" placeholder="Type or paste anything…" aria-label="Text" rows="6"></textarea>
+      <div id="e-links"></div>
+      <div id="e-pictures"></div>
+      <label class="tags">Tags <input id="e-tags" placeholder="separated by commas" autocomplete="off" autocapitalize="none" /></label>
+    </div>
+  </dialog>
+
+  <dialog id="viewer" aria-label="Picture"><img alt="Picture" /></dialog>
+
+  <dialog id="account" aria-label="Sync">
+    <h2>Sync</h2>
+    <p id="account-email"></p>
+    <p id="account-state" class="small"></p>
+    <button type="button" id="account-sync" class="btn primary">Sync now</button>
+    <button type="button" id="account-out" class="btn">Sign out</button>
+    <button type="button" class="btn" data-back>Close</button>
+  </dialog>
+
+  <div id="toast" role="status" hidden></div>
+
+  <script src="config.js"></script>
+  <script src="links.js"></script>
+  <script src="merge.js"></script>
+  <script src="sync.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

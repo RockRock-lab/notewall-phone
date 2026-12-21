@@ -18,9 +18,16 @@ function h(tag, attrs = {}, ...kids) {
 const ICON = {
   pin: '<svg viewBox="0 0 24 24"><path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V17h14v-1.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/></svg>',
   done: '<svg viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg>',
+  more: '<svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="19" cy="12" r="1.2"/></svg>',
+  top: '<svg viewBox="0 0 24 24"><path d="M5 4h14M12 20V9M7 13l5-5 5 5"/></svg>',
+  subject: '<svg viewBox="0 0 24 24"><path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="8.5" r="1"/></svg>',
+  wall: '<svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>',
+  copy: '<svg viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M4 16V5a1 1 0 0 1 1-1h11"/></svg>',
+  share: '<svg viewBox="0 0 24 24"><path d="M12 15V3M8 7l4-4 4 4M5 12v8h14v-8"/></svg>',
+  trash: '<svg viewBox="0 0 24 24"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/></svg>',
 };
 
-const ui = { subject: 'all', search: '', editing: null }; // subject: 'all' | 'none' | uid
+const ui = { subject: 'all', tag: null, search: '', editing: null, showDone: false }; // subject: 'all' | 'none' | uid
 
 /* ---------------------------- The notes --------------------------------- */
 
@@ -52,8 +59,20 @@ function notes() {
   return Object.entries(snap().notes)
     .filter(([, n]) => n.meta.wall === wall && !n.meta.deleted)
     .map(([uid, n]) => ({ uid, ...n }))
-    .sort((a, b) => (b.meta.pinned - a.meta.pinned) || (b.place.position - a.place.position) || (b.created - a.created));
+    .sort((a, b) => (b.meta.pinned - a.meta.pinned)
+      || (Prefs.get('done') === 'end' ? a.meta.done - b.meta.done : 0)
+      || ORDER[Prefs.get('sort')](a, b) || (b.created - a.created));
 }
+
+const ORDER = {
+  board: (a, b) => b.place.position - a.place.position,
+  changed: (a, b) => b.updated - a.updated,
+  created: (a, b) => b.created - a.created,
+  title: (a, b) => {
+    const [x, y] = [a, b].map((n) => (n.text.title.trim() || n.text.body.trim()).slice(0, 80));
+    return !x - !y || x.localeCompare(y, undefined, { sensitivity: 'base', numeric: true });
+  },
+};
 
 const stamp = (was) => Math.max(Date.now(), (was || 0) + 1);
 
@@ -73,6 +92,27 @@ function setMeta(uid, change) {
   } else { n.updated = Date.now(); Sync.changed(); }
 }
 
+/** The place that puts a note first or last on a wall. */
+function edge(wall, first) {
+  const all = Object.values(snap().notes).filter((n) => n.meta.wall === wall).map((n) => n.place.position);
+  return first ? Math.max(0, ...all) + 1 : Math.min(1, ...all) - 1;
+}
+
+function setPlace(uid, change) {
+  const n = snap().notes[uid];
+  n.place = { ...n.place, ...change, at: stamp(n.place.at) };
+  Sync.changed();
+}
+
+/** To another wall, first there, in the subject with the same name if it has one (as on the PC). */
+function moveToWall(uid, wall) {
+  const n = snap().notes[uid];
+  const name = snap().subjects[n.meta.subject]?.name.toLowerCase();
+  const same = Object.entries(snap().subjects).filter(([, s]) => s.wall === wall && s.name.toLowerCase() === name).sort(bySort)[0];
+  setPlace(uid, { position: edge(wall, true) });
+  setMeta(uid, { wall, subject: same ? same[0] : null });
+}
+
 function wrote(n) {
   n.updated = Date.now();
   // Calendar is never carried over to the next note.
@@ -83,13 +123,12 @@ function wrote(n) {
 function addNote(title, body, subject) {
   const t = Date.now();
   const wall = wallId();
-  const lowest = Math.min(1, ...Object.values(snap().notes).filter((n) => n.meta.wall === wall).map((n) => n.place.position));
   const uid = Sync.randomId();
   snap().notes[uid] = {
     created: t, updated: t,
     text: { title, body, at: t, seen: [] },
     meta: { wall, subject, tags: [], pinned: false, done: false, deleted: null, event: null, at: t },
-    place: { position: lowest - 1, lane: null, span: null, height: null, zoom: null, at: t },
+    place: { position: edge(wall, false), lane: null, span: null, height: null, zoom: null, at: t },
   };
   wrote(snap().notes[uid]);
   return uid;
@@ -110,6 +149,8 @@ let toastTimer;
 function toast(text, action, run) {
   clearTimeout(toastTimer);
   const el = $('#toast');
+  // Inside what's open: a dialog covers everything that isn't in it.
+  ([...document.querySelectorAll('dialog[open]')].pop() || document.body).append(el);
   el.replaceChildren(h('span', {}, text), ...(action ? [h('button', { type: 'button', onclick: () => { el.hidden = true; run(); } }, action)] : []));
   el.hidden = false;
   toastTimer = setTimeout(() => { el.hidden = true; }, action ? 7000 : 3500);
@@ -126,11 +167,14 @@ function pictures(uid) {
   if (!all.length) return null;
   return h('div', { class: 'pictures' }, all.map(([id, i]) => {
     const img = h('img', { alt: 'Picture', loading: 'lazy', width: i.width || null, height: i.height || null });
-    Sync.picture(id).then((url) => { if (url) img.src = url; }).catch(() => {});
+    const ready = Sync.shown(id);
+    if (ready) img.src = ready; else Sync.picture(id).then((url) => { if (url) img.src = url; }).catch(() => {});
     return h('button', { type: 'button', class: 'picture', 'aria-label': 'See the picture', onclick: (e) => {
       e.stopPropagation();
       if (!img.src) return;
       $('#viewer img').src = img.src;
+      $('#v-remove').hidden = !$('#editor').open;
+      $('#v-remove').onclick = (ev) => { ev.stopPropagation(); removePicture(id); };
       openDialog($('#viewer'));
     } }, img);
   }));
@@ -138,7 +182,7 @@ function pictures(uid) {
 
 function card(n) {
   const s = snap().subjects[n.meta.subject];
-  return h('article', { class: `card${n.meta.done ? ' done' : ''}${s ? ' colored' : ''}`, color: s?.color, tabindex: 0,
+  return h('article', { class: `card${n.meta.done ? ' done' : ''}${s ? ' colored' : ''}`, color: s?.color, tabindex: 0, 'data-id': n.uid,
     onclick: () => edit(n.uid), onkeydown: (e) => { if (e.key === 'Enter' && e.target === e.currentTarget) edit(n.uid); } },
   n.text.title.trim() ? h('h3', {}, n.text.title) : null,
   n.text.body.trim() ? h('div', { class: 'body' }, linked(n.text.body)) : null,
@@ -146,9 +190,13 @@ function card(n) {
   pictures(n.uid),
   h('footer', {},
     n.meta.pinned ? h('span', { class: 'mark', title: 'Pinned', html: ICON.pin }) : null,
-    n.meta.done ? h('span', { class: 'mark ok', title: 'Done', html: ICON.done }) : null,
-    n.meta.tags.map((t) => h('span', { class: 'tag' }, '#' + t)),
-    h('span', { class: 'time' }, ago(n.updated))));
+    Sync.data.unsent.some((id) => snap().images[id]?.note === n.uid) ? h('span', {}, 'Picture not sent yet') : null,
+    n.meta.tags.map((t) => h('button', { type: 'button', class: 'tag', 'aria-label': `Show notes tagged ${t}`,
+      onclick: (e) => { e.stopPropagation(); ui.tag = t; render(); window.scrollTo(0, 0); } }, '#' + t)),
+    h('span', { class: 'time' }, ago(Prefs.get('sort') === 'created' ? n.created : n.updated)),
+    h('button', { type: 'button', class: `quick${n.meta.done ? ' on' : ''}`, 'aria-label': 'Done', 'aria-pressed': String(n.meta.done), html: ICON.done,
+      onclick: (e) => { e.stopPropagation(); tick(n.uid); } }),
+    h('button', { type: 'button', class: 'quick', 'aria-label': 'More', html: ICON.more, onclick: (e) => { e.stopPropagation(); openActions(n.uid); } })));
 }
 
 function render() {
@@ -161,6 +209,7 @@ function render() {
   if (!signedIn) return;
 
   paintStatus();
+  refreshOpen();
   const wall = wallId();
   $('#wall').replaceChildren(...walls().map(([id, w]) => new Option(w.name, id, false, id === wall)));
   $('#wall').disabled = walls().length < 2;
@@ -169,41 +218,70 @@ function render() {
   const list = subjects();
   const count = (id) => all.filter((n) => subjectOf(n) === id).length;
   if (ui.subject !== 'all' && !list.some((s) => s.uid === ui.subject)) ui.subject = 'all';
+  if (ui.tag && !all.some((n) => n.meta.tags.includes(ui.tag))) ui.tag = null;
   const chip = (id, name, color, n) => h('button', {
     type: 'button', class: 'chip', color, 'aria-pressed': String(ui.subject === id), onclick: () => { ui.subject = id; render(); window.scrollTo(0, 0); },
   }, id === 'all' ? null : h('i', { class: color ? 'dot' : 'dot none' }), name, h('span', { class: 'n' }, n || ''));
   const row = $('#subjects');
   const at = row.scrollLeft;
-  row.replaceChildren(chip('all', 'All', null, all.length), ...list.map((s) => chip(s.uid, s.name, s.color, count(s.uid))));
+  const tagChip = ui.tag && h('button', { type: 'button', class: 'chip filter', 'aria-label': `Stop showing only #${ui.tag}`,
+    onclick: () => { ui.tag = null; render(); } }, `#${ui.tag}`, h('span', {}, '×'));
+  row.replaceChildren(...(tagChip ? [tagChip] : []), chip('all', 'All', null, all.length), ...list.map((s) => chip(s.uid, s.name, s.color, count(s.uid))));
   row.scrollLeft = at;
 
   const terms = ui.search.toLowerCase().split(/\s+/).filter(Boolean);
-  const found = all.filter((n) => {
-    if (ui.subject !== 'all' && subjectOf(n) !== ui.subject) return false;
-    const hay = `${n.text.title}\n${n.text.body}\n${n.meta.tags.join(' ')}`.toLowerCase();
+  const says = (n) => {
+    const hay = `${n.text.title}\n${n.text.body}\n${n.meta.tags.join(' ')}\n${snap().subjects[n.meta.subject]?.name || ''}`.toLowerCase();
     return terms.every((t) => hay.includes(t));
-  });
+  };
+  const fits = all.filter((n) => (ui.subject === 'all' || subjectOf(n) === ui.subject) && (!ui.tag || n.meta.tags.includes(ui.tag)) && says(n));
+  // Hidden done notes still turn up in a search.
+  const doneCount = Prefs.get('done') === 'hide' && !terms.length ? fits.filter((n) => n.meta.done).length : 0;
+  const found = doneCount && !ui.showDone ? fits.filter((n) => !n.meta.done) : fits;
   const board = $('#board');
   const none = wall == null
-    ? 'No notes here yet. Connect NoteWall on your PC with the same Google account (Settings → Phone), and they appear here.'
-    : terms.length ? 'No matching notes.' : 'Nothing here yet. Tap + to write a note.';
-  board.replaceChildren(...(found.length
-    ? list.map((s) => [s, found.filter((n) => subjectOf(n) === s.uid)]).filter(([, items]) => items.length).map(([s, items]) =>
+    ? 'No notes here yet. Connect NoteWall on your PC with the same Google account (Settings → Phone), and they appear here. Without a PC, make a wall in Settings → Walls.'
+    : terms.length ? 'No matching notes on this wall.' : doneCount ? 'Everything here is done.' : 'Nothing here yet. Tap + to write a note.';
+  const sections = ui.subject === 'all' && !Prefs.get('group')
+    ? [h('section', {}, found.map(card))]
+    : list.map((s) => [s, found.filter((n) => subjectOf(n) === s.uid)]).filter(([, items]) => items.length).map(([s, items]) =>
       h('section', { color: s.color || 'var(--muted)' },
         ui.subject === 'all' ? h('h2', {}, h('i', { class: s.color ? 'dot' : 'dot none' }), s.name, h('span', { class: 'n' }, items.length)) : null,
-        items.map(card)))
-    : [h('p', { class: 'nothing' }, none)]));
+        items.map(card)));
+  // What a search finds on the other walls.
+  const elsewhere = !terms.length ? [] : walls().filter(([id]) => id !== wall)
+    .map(([id, w]) => [id, w.name, Object.values(snap().notes).filter((n) => n.meta.wall === id && !n.meta.deleted && says(n)).length]).filter(([, , n]) => n);
+  board.replaceChildren(...[
+    ...(found.length ? sections : [h('p', { class: 'nothing' }, none)]),
+    doneCount > 0 && h('div', { class: 'more' }, h('button', { type: 'button', class: 'btn', onclick: () => { ui.showDone = !ui.showDone; render(); } },
+      ui.showDone ? 'Hide done notes' : `Show ${doneCount} done note${doneCount === 1 ? '' : 's'}`)),
+    elsewhere.length > 0 && h('div', { class: 'more' }, elsewhere.map(([id, name, n]) => h('button', { type: 'button', class: 'btn', onclick: () => showWall(id) }, `${n} on ${name}`))),
+  ].filter(Boolean));
   $('#add').hidden = wall == null;
 }
 
 function paintStatus() {
   const s = Sync.status;
+  const problem = s.storage || s.error;
   const el = $('#sync');
-  el.className = s.needSignIn || s.error ? 'bad' : s.busy ? 'busy' : Sync.data.dirty ? 'wait' : 'ok';
-  el.setAttribute('aria-label', s.needSignIn ? 'Sign in again to sync' : s.error ? 'Sync problem' : s.busy ? 'Syncing' : Sync.data.dirty ? 'Changes not sent yet' : 'Up to date');
-  $('#notice').hidden = !s.needSignIn && !s.error;
-  $('#notice-text').textContent = s.needSignIn ? 'Sign in again to sync. Your changes are kept on this phone until then.' : s.error;
-  $('#notice-go').textContent = s.needSignIn ? 'Sign in' : 'Try again';
+  el.className = s.needSignIn || problem ? 'bad' : s.busy ? 'busy' : s.offline ? 'off' : Sync.data.dirty ? 'wait' : 'ok';
+  el.setAttribute('aria-label', `Sync: ${syncWords()}`);
+  $('#taken').hidden = !s.frozen;
+  if (s.frozen) document.querySelectorAll('dialog[open]').forEach((d) => d.close()); // they would cover it
+  $('#notice').hidden = !s.needSignIn && !problem;
+  $('#notice-text').textContent = problem || 'Sign in again to sync. Your changes are kept on this phone until then.';
+  $('#notice-go').textContent = problem || !s.needSignIn ? 'Try again' : 'Sign in';
+  paintSettings();
+}
+
+function syncWords() {
+  const s = Sync.status;
+  const last = Sync.data.lastOk ? ` Last synced ${ago(Sync.data.lastOk)}.` : '';
+  if (s.needSignIn) return 'Sign in again to sync.';
+  if (s.error) return s.error;
+  if (s.busy) return 'Syncing…';
+  if (s.offline) return `No connection.${Sync.data.dirty ? ' Your changes are sent when it’s back.' : ''}${last}`;
+  return Sync.data.dirty ? 'Changes not sent yet.' : `Up to date.${last}`;
 }
 
 /* ---------------------------- One note ---------------------------------- */
@@ -219,7 +297,21 @@ window.addEventListener('popstate', () => {
 });
 // Closed some other way (Esc, or Back on Android): drop its step too.
 document.querySelectorAll('dialog').forEach((d) => d.addEventListener('close', () => { if (!d.open && history.state?.open === d.id) history.back(); }));
-const back = () => history.back();
+/** Closes what's open; `then` runs once it has. */
+function back(then) {
+  if (then) window.addEventListener('popstate', () => then(), { once: true });
+  history.back();
+}
+/** One dialog in the place of another, so Back leaves both at once. */
+function swapDialog(from, to) {
+  history.replaceState({ open: to.id }, '');
+  from.close();
+  to.showModal();
+}
+// A tap beside a sheet closes it.
+document.querySelectorAll('.sheet').forEach((d) => d.addEventListener('click', (e) => {
+  if (e.target === d && e.clientY < d.getBoundingClientRect().top) back();
+}));
 
 const E = { title: $('#e-title'), body: $('#e-body'), subject: $('#e-subject'), tags: $('#e-tags') };
 
@@ -240,8 +332,8 @@ function edit(uid) {
   const n = uid && snap().notes[uid];
   const list = subjects();
   const last = Sync.data.lastSubject[wallId()];
-  ui.editing = { uid, subject: n ? subjectOf(n) : ui.subject !== 'all' ? ui.subject : list.some((s) => s.uid === last) ? last : 'none' };
-  $('#e-pictures').replaceChildren(...[uid && pictures(uid)].filter(Boolean));
+  ui.editing = { uid, subject: n ? subjectOf(n) : ui.subject !== 'all' ? ui.subject : Prefs.get('start') === 'last' && list.some((s) => s.uid === last) ? last : 'none' };
+  paintPictures();
   fill(n);
   openDialog($('#editor'));
   if (!uid) E.body.focus();
@@ -259,7 +351,9 @@ function paintEditor() {
   const n = snap().notes[ui.editing.uid];
   $('#e-pin').setAttribute('aria-pressed', String(!!n?.meta.pinned));
   $('#e-done').setAttribute('aria-pressed', String(!!n?.meta.done));
-  for (const id of ['#e-pin', '#e-done', '#e-delete']) $(id).disabled = !n;
+  for (const id of ['#e-pin', '#e-done', '#e-more']) $(id).disabled = !n;
+  $('#e-when').textContent = n ? `Changed ${ago(n.updated)}` : '';
+  paintTagIdeas();
   const s = snap().subjects[chosen()];
   $('#editor').style.setProperty('--c', s?.color || 'var(--line)');
   $('span', E.subject).textContent = s?.name || 'No subject';
@@ -286,24 +380,26 @@ E.body.addEventListener('paste', Links.pasteInto);
 const COLORS = ['#e5484d', '#f76b15', '#ffb224', '#30a46c', '#12a594', '#0090ff', '#3e63dd', '#8e4ec6', '#d6409f', '#ad7f58', '#8b8d98'];
 let newColor = COLORS[0];
 
-E.subject.addEventListener('click', () => {
+let picking = null; // what to do with the subject picked
+
+/** `from`: the dialog it takes the place of, if any. */
+function openPicker(current, pick, from) {
+  picking = pick;
   $('#p-list').replaceChildren(...subjects().map((s) => h('button', {
-    type: 'button', class: `pick${s.color ? ' colored' : ''}`, color: s.color, 'aria-pressed': String((chosen() ?? 'none') === s.uid),
-    onclick: () => { choose(s.uid === 'none' ? null : s.uid); back(); },
+    type: 'button', class: `pick${s.color ? ' colored' : ''}`, color: s.color, 'aria-pressed': String((current ?? 'none') === s.uid),
+    onclick: () => { pick(s.uid === 'none' ? null : s.uid); back(); },
   }, h('i', { class: s.color ? 'dot' : 'dot none' }), s.name)));
   $('#p-form').hidden = true;
   $('#p-new').hidden = $('#p-list').hidden = false;
   $('#picker h2').textContent = 'Subject';
-  openDialog($('#picker'));
-});
-$('#picker').addEventListener('click', (e) => { if (e.target === e.currentTarget) back(); }); // beside it
-
-function paintColors() {
-  $('#p-colors').replaceChildren(...COLORS.map((c) => h('button', {
-    type: 'button', class: 'swatch', color: c, 'aria-label': `Colour ${c}`, 'aria-pressed': String(c === newColor),
-    onclick: () => { newColor = c; paintColors(); },
-  })));
+  if (from) swapDialog(from, $('#picker')); else openDialog($('#picker'));
 }
+E.subject.addEventListener('click', () => openPicker(chosen(), choose));
+
+const swatches = (now, pick) => COLORS.map((c) => h('button', {
+  type: 'button', class: 'swatch', color: c, 'aria-label': `Colour ${c}`, 'aria-pressed': String(c === now), onclick: () => pick(c),
+}));
+function paintColors() { $('#p-colors').replaceChildren(...swatches(newColor, (c) => { newColor = c; paintColors(); })); }
 $('#p-new').addEventListener('click', () => {
   const used = new Set(subjects().map((s) => s.color));
   newColor = COLORS.find((c) => !used.has(c)) || COLORS[0];
@@ -314,36 +410,30 @@ $('#p-new').addEventListener('click', () => {
   $('#p-form').hidden = false;
   $('#p-name').focus();
 });
+/** Makes a subject on this wall, or finds the one with that name. */
+function makeSubject(name, color) {
+  const all = subjects().filter((s) => s.uid !== 'none');
+  const there = all.find((s) => s.name.toLowerCase() === name.toLowerCase());
+  if (there) return there.uid;
+  const uid = Sync.randomId();
+  snap().subjects[uid] = { wall: wallId(), name, color, sort: Math.max(-1, ...all.map((s) => s.sort)) + 1, kind: null, at: Date.now() };
+  Sync.changed();
+  return uid;
+}
 function createSubject() {
   const name = $('#p-name').value.trim();
   if (!name) { $('#p-name').focus(); return; }
-  const all = subjects().filter((s) => s.uid !== 'none');
-  let uid = all.find((s) => s.name.toLowerCase() === name.toLowerCase())?.uid; // there already
-  if (!uid) {
-    uid = Sync.randomId();
-    snap().subjects[uid] = { wall: wallId(), name, color: newColor, sort: Math.max(-1, ...all.map((s) => s.sort)) + 1, kind: null, at: Date.now() };
-    Sync.changed();
-  }
-  choose(uid);
+  picking(makeSubject(name, newColor));
   back();
 }
 $('#p-create').addEventListener('click', createSubject);
 $('#p-name').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); createSubject(); } });
 
-E.tags.addEventListener('change', () => {
-  const tags = [...new Set(E.tags.value.split(',').map((t) => t.trim().replace(/^#/, '')).filter(Boolean))];
-  if (ui.editing.uid) setMeta(ui.editing.uid, { tags });
-});
 $('#e-pin').addEventListener('click', () => { const { uid } = ui.editing; setMeta(uid, { pinned: !snap().notes[uid].meta.pinned }); paintEditor(); });
 $('#e-done').addEventListener('click', () => { const { uid } = ui.editing; setMeta(uid, { done: !snap().notes[uid].meta.done }); paintEditor(); });
-$('#e-delete').addEventListener('click', () => {
-  const { uid } = ui.editing;
-  setMeta(uid, { deleted: Date.now() });
-  back();
-  toast('Note moved to trash', 'Undo', () => { if (snap().notes[uid]) { setMeta(uid, { deleted: null }); render(); } });
-});
 $('#editor').addEventListener('close', () => {
   if (!ui.editing || $('#editor').open) return; // another note is open already
+  saveTags(); // typed, but the field was never left
   const { uid } = ui.editing;
   const n = snap().notes[uid];
   ui.editing = null;
@@ -352,42 +442,5 @@ $('#editor').addEventListener('close', () => {
     setMeta(uid, { deleted: Date.now() });
   }
   render();
+  Sync.now(); // sends it now, and renews a sign-in that ran out meanwhile
 });
-
-/* ------------------------------ Buttons --------------------------------- */
-
-document.querySelectorAll('[data-back]').forEach((b) => b.addEventListener('click', back));
-$('#viewer').addEventListener('click', back);
-$('#add').addEventListener('click', () => edit(null));
-$('#welcome-go').addEventListener('click', () => Sync.signIn());
-$('#notice-go').addEventListener('click', () => (Sync.status.needSignIn ? Sync.signIn() : Sync.now()));
-$('#wall').addEventListener('change', (e) => { Sync.data.wall = e.target.value; ui.subject = 'all'; Sync.save(); render(); window.scrollTo(0, 0); });
-$('#search-open').addEventListener('click', () => {
-  const box = $('#search');
-  box.hidden = !box.hidden;
-  if (box.hidden) { box.value = ''; ui.search = ''; render(); } else box.focus();
-});
-$('#search').addEventListener('input', (e) => { ui.search = e.target.value; render(); });
-$('#sync').addEventListener('click', () => {
-  $('#account-email').textContent = Sync.data.account?.email || '';
-  $('#account-state').textContent = Sync.data.dirty ? 'Some changes haven’t been sent yet.' : 'Everything here is in your Google Drive.';
-  openDialog($('#account'));
-});
-$('#account-sync').addEventListener('click', () => { back(); if (Sync.status.needSignIn) Sync.signIn(); else Sync.now(); });
-$('#account-out').addEventListener('click', async () => {
-  if (!confirm(Sync.data.dirty
-    ? 'Some changes made on this phone haven’t been sent and would be lost. Sign out anyway?'
-    : 'Sign out? Your notes are removed from this phone; they stay on your other devices and in your Google Drive.')) return;
-  back();
-  await Sync.signOut();
-});
-
-Sync.start((changed) => {
-  if (!ui.editing) { if (changed) render(); else if (Sync.data.account) paintStatus(); else render(); return; }
-  paintStatus();
-  // The note being edited was changed on another device.
-  const n = snap().notes[ui.editing.uid];
-  if (changed && ui.editing.uid) { if (n && !n.meta.deleted) fill(n); else back(); }
-});
-
-if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});

@@ -35,14 +35,34 @@ const Sync = (() => {
     account: null, // { sub, email }
     wall: null,
     lastSubject: {}, // wall -> subject of the note written last
+    unsent: [],    // pictures added here that aren't in Drive yet
+    lastOk: 0,     // when everything was last up to date
   });
   let data = fresh();
+  let session = 0;    // goes up when the notes on the phone are replaced (signing out)
+  let frozen = false; // NoteWall was opened in another tab or window, which has taken over
 
   async function load() { data = { ...fresh(), ...(await kv('readonly', (s) => s.get('data'))) }; }
-  const save = () => kv('readwrite', (s) => s.put(data, 'data'));
+
+  /** Keeps everything on the phone. Soon after typing (it's written whole), at
+   *  once when `save` is called or the page is left. */
+  let saveTimer = 0;
+  const saveSoon = () => { clearTimeout(saveTimer); saveTimer = setTimeout(save, 250); };
+  function save() {
+    clearTimeout(saveTimer);
+    saveTimer = 0;
+    if (frozen) return Promise.resolve();
+    return kv('readwrite', (s) => s.put(data, 'data')).then(() => { status.storage = ''; }, (e) => {
+      status.storage = `This phone couldn’t keep your last changes (${e?.name || 'storage error'}). Free up some space, and keep NoteWall open until they are sent.`;
+      tell(false);
+    });
+  }
+  const leaving = () => { if (saveTimer) save(); };
+  window.addEventListener('pagehide', leaving);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) leaving(); });
 
   let listener = () => {};
-  const status = { busy: false, error: '', needSignIn: false };
+  const status = { busy: false, error: '', needSignIn: false, offline: false, storage: '', get frozen() { return frozen; } };
   const tell = (changed) => listener(changed);
 
   /* ---- Google sign-in ---- */
@@ -104,8 +124,11 @@ const Sync = (() => {
   }
 
   async function forget() {
+    session++; // a sync under way stops
     data = fresh();
     files = [];
+    for (const url of urls.values()) URL.revokeObjectURL(url);
+    urls.clear();
     await save();
     await caches.delete('nw-pictures').catch(() => {});
   }
@@ -116,10 +139,13 @@ const Sync = (() => {
     tell(true);
   }
 
-  /** A sign-in lasts an hour. Renew it quietly, at most every 10 minutes. */
+  /** A sign-in lasts an hour. Renewing it quietly leaves the page for a moment,
+   *  so never while something is open or being written, and at most every 10 minutes. */
   function renew() {
+    if (!navigator.onLine) { status.offline = true; tell(false); return; }
+    if (document.querySelector('dialog[open]')) return; // tried again when it closes
     const asked = Number(localStorage.getItem('nw-asked') || 0);
-    if (navigator.onLine && Date.now() - asked > 10 * 60e3) signIn(true);
+    if (!status.needSignIn && Date.now() - asked > 10 * 60e3) signIn(true);
     else { status.needSignIn = true; tell(false); }
   }
 
@@ -129,7 +155,8 @@ const Sync = (() => {
     const headers = { Authorization: `Bearer ${token()}` };
     if (type) headers['Content-Type'] = type;
     let r;
-    try { r = await fetch(DRIVE + path, { method, headers, body, cache: 'no-store' }); }
+    const signal = AbortSignal.timeout?.(90e3); // a connection that hangs would hold up every later sync
+    try { r = await fetch(DRIVE + path, { method, headers, body, signal, cache: 'no-store' }); }
     catch { throw Object.assign(new Error('No connection. Your changes are kept on this phone.'), { offline: true }); }
     if (r.status === 401) {
       localStorage.removeItem('nw-token');
@@ -155,10 +182,10 @@ const Sync = (() => {
     return out;
   }
 
-  function create(name, text) {
+  function create(name, content, type = 'application/json') {
     const B = 'notewall-part-7f3a9c51';
     const meta = JSON.stringify({ name, parents: ['appDataFolder'] });
-    const body = `--${B}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${meta}\r\n--${B}\r\nContent-Type: application/json\r\n\r\n${text}\r\n--${B}--`;
+    const body = new Blob([`--${B}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${meta}\r\n--${B}\r\nContent-Type: ${type}\r\n\r\n`, content, `\r\n--${B}--`]);
     return call('POST', '/upload/drive/v3/files?uploadType=multipart&fields=id', `multipart/related; boundary=${B}`, body);
   }
 
@@ -174,11 +201,18 @@ const Sync = (() => {
 
   async function round() {
     const me = `device-${data.device}.json`;
-    files = await list();
+    const mine = session;
+    // After each wait: signed out meanwhile, or taken over by another tab? Then stop here.
+    const step = async (work) => {
+      const r = await work;
+      if (mine !== session || frozen) throw Object.assign(new Error('Stopped'), { stopped: true });
+      return r;
+    };
+    files = await step(list());
     const changed = files.filter((f) => f.name.startsWith('device-') && f.name !== me && data.read[f.id] !== f.modifiedTime);
     const got = [];
     for (const f of changed) {
-      try { got.push([f, await (await call('GET', `/drive/v3/files/${f.id}?alt=media`)).json()]); }
+      try { got.push([f, await step(call('GET', `/drive/v3/files/${f.id}?alt=media`).then((r) => r.json()))]); }
       catch (e) { if (e.status !== 404) throw e; }
     }
     let news = false;
@@ -194,16 +228,27 @@ const Sync = (() => {
       for (const [uid, n] of Object.entries(data.snap.notes)) data.published[uid] = n.text.at;
       news = JSON.stringify(data.snap) !== before;
     }
+    // Pictures first, so no device hears of one it can't fetch.
+    for (const uid of [...data.unsent]) {
+      const i = data.snap.images[uid];
+      if (i && !files.some((f) => f.name === `img-${uid}`)) {
+        const kept = await step(caches.open('nw-pictures').then((c) => c.match(pictureKey(uid))));
+        if (kept) await step(create(`img-${uid}`, await kept.blob(), i.mime));
+        else { delete data.snap.images[uid]; data.snap.gone[uid] = Date.now(); news = true; } // the phone cleared it away
+      }
+      data.unsent = data.unsent.filter((x) => x !== uid);
+    }
     const own = files.find((f) => f.name === me);
     if (data.dirty || !own) {
       publish();
       data.dirty = false;
       const text = JSON.stringify(data.snap);
       try {
-        if (own) await call('PATCH', `/upload/drive/v3/files/${own.id}?uploadType=media&fields=id`, 'application/json', text);
-        else await create(me, text);
-      } catch (e) { data.dirty = true; throw e; }
+        if (own) await step(call('PATCH', `/upload/drive/v3/files/${own.id}?uploadType=media&fields=id`, 'application/json', text));
+        else await step(create(me, text));
+      } catch (e) { if (mine === session) data.dirty = true; throw e; }
     }
+    data.lastOk = Date.now();
     await save();
     return news;
   }
@@ -213,23 +258,27 @@ const Sync = (() => {
   /** Syncs now; a call during one makes it run once more after. */
   function now() {
     clearTimeout(timer);
+    if (frozen || !data.account) return Promise.resolve();
     if (running) { again = true; return running; }
-    if (!data.account) return Promise.resolve();
-    if (!token()) { status.needSignIn = true; tell(false); return Promise.resolve(); }
+    if (!token()) { renew(); return Promise.resolve(); }
     running = (async () => {
       status.busy = true;
       tell(false);
-      let news = false;
+      let news = false, renewal = false;
       try {
         do { again = false; news = (await round()) || news; } while (again);
         status.error = '';
-        status.needSignIn = false;
+        status.needSignIn = status.offline = false;
       } catch (e) {
-        if (e.signIn) status.needSignIn = true; else status.error = e.message;
+        again = false;
+        status.offline = !!e.offline;
+        renewal = !!e.signIn; // refused: renewed like one that ran out
+        if (!e.signIn) status.error = e.offline || e.stopped ? '' : e.message; // no connection isn't a problem to solve
       }
       status.busy = false;
       running = null;
       tell(news);
+      if (renewal) renew();
     })();
     return running;
   }
@@ -237,7 +286,7 @@ const Sync = (() => {
   /** After every change made here. */
   function changed() {
     data.dirty = true;
-    save();
+    saveSoon();
     clearTimeout(timer);
     timer = setTimeout(now, 1500);
     tell(false);
@@ -246,10 +295,44 @@ const Sync = (() => {
   /* ---- Pictures ---- */
 
   const urls = new Map();
+  const pictureKey = (uid) => `${REDIRECT}picture/${uid}`;
+
+  /** Adds a picture to a note: kept on the phone now, sent with the next sync. */
+  async function addPicture(note, blob, width, height) {
+    const uid = randomId();
+    await (await caches.open('nw-pictures')).put(pictureKey(uid), new Response(blob));
+    urls.set(uid, URL.createObjectURL(blob));
+    const at = Date.now();
+    data.snap.images[uid] = { note, mime: blob.type, width, height, created: at, at };
+    data.unsent.push(uid);
+    changed();
+    return uid;
+  }
+
+  /** Deletes records for good, on every device. */
+  function remove(...uids) {
+    for (const uid of uids) {
+      const { walls, subjects, notes, images, gone } = data.snap;
+      const n = notes[uid];
+      const last = (walls[uid] || subjects[uid] || images[uid])?.at ?? (n ? Math.max(n.text.at, n.meta.at) : 0);
+      for (const kind of [walls, subjects, notes, images]) delete kind[uid];
+      gone[uid] = Math.max(Date.now(), last);
+    }
+    changed();
+  }
+
+  /** Pictures that no longer exist don't stay on the phone. */
+  async function tidyPictures() {
+    const kept = await caches.open('nw-pictures');
+    for (const r of await kept.keys()) {
+      if (!data.snap.images[r.url.split('/').pop()]) await kept.delete(r);
+    }
+  }
+
   async function picture(uid) {
     if (urls.has(uid)) return urls.get(uid);
     const kept = await caches.open('nw-pictures');
-    const key = `${REDIRECT}picture/${uid}`;
+    const key = pictureKey(uid);
     let r = await kept.match(key);
     if (!r) {
       const f = files.find((x) => x.name === `img-${uid}`);
@@ -265,22 +348,38 @@ const Sync = (() => {
 
   async function start(onChange) {
     listener = onChange;
+    // One NoteWall at a time: two tabs (or the app and a tab) would each write
+    // over what the other had changed. The one opened last takes over.
+    if (navigator.locks) {
+      await new Promise((ok) => {
+        navigator.locks.request('notewall', { steal: true }, () => { ok(); return new Promise(() => {}); })
+          .catch(() => { frozen = true; clearTimeout(timer); clearTimeout(saveTimer); tell(false); ok(); });
+      });
+    }
     await load();
+    navigator.storage?.persist?.().catch(() => {}); // asks the phone not to clear the notes away
     const answer = takeAnswer();
     tell(true);
     if (answer?.ok) { await afterSignIn().catch((e) => { status.error = e.message; tell(false); }); return; }
     if (answer) { status.error = answer.error || ''; status.needSignIn = !!answer.needSignIn && !!data.account; tell(false); return; }
     if (!data.account) return;
-    if (token()) now(); else renew();
+    now().then(tidyPictures).catch(() => {});
   }
 
-  // Keep up while the page is on screen.
-  setInterval(() => { if (!document.hidden && data.account && token()) now(); }, 30e3);
-  window.addEventListener('online', now);
-  document.addEventListener('visibilitychange', () => { if (data.account && token()) now(); });
+  // Keep up while the page is on screen. When the sign-in has run out, wait for
+  // a quiet moment to renew it: nobody has touched the screen for a minute.
+  let touched = Date.now();
+  for (const type of ['pointerdown', 'keydown', 'scroll']) window.addEventListener(type, () => { touched = Date.now(); }, { passive: true, capture: true });
+  setInterval(() => {
+    if (document.hidden || status.needSignIn) return;
+    if (token() || Date.now() - touched > 60e3) now();
+  }, 30e3);
+  window.addEventListener('online', () => now());
+  document.addEventListener('visibilitychange', () => { if (!status.needSignIn || token()) now(); });
 
   return {
-    start, signIn, signOut, now, changed, picture, randomId, status, save,
+    start, signIn, signOut, now, changed, picture, addPicture, remove, randomId, status, save,
+    shown: (uid) => urls.get(uid), // a picture already loaded
     ready: !!CFG.clientId || !!CFG.pretend,
     get data() { return data; },
   };

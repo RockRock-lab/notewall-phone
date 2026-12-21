@@ -44,7 +44,7 @@
   <dialog id="editor" aria-label="Note">
     <header class="bar">
       <button type="button" class="icon" data-back aria-label="Close"><svg viewBox="0 0 24 24"><path d="m15 5-7 7 7 7" /></svg></button>
-      <select id="e-subject" aria-label="Subject"></select>
+      <button type="button" id="e-subject" aria-haspopup="dialog"><i class="dot"></i><span></span><svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6" /></svg></button>
       <button type="button" id="e-pin" class="icon" aria-label="Pin"><svg viewBox="0 0 24 24"><path d="M12 17v5" /><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V17h14v-1.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z" /></svg></button>
       <button type="button" id="e-done" class="icon" aria-label="Done"><svg viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5" /></svg></button>
       <button type="button" id="e-delete" class="icon" aria-label="Move to trash"><svg viewBox="0 0 24 24"><path d="M3 6h18" /><path d="M8 6V4h8v2" /><path d="M19 6l-1 14H6L5 6" /></svg></button>
@@ -55,6 +55,17 @@
       <div id="e-links"></div>
       <div id="e-pictures"></div>
       <label class="tags">Tags <input id="e-tags" placeholder="separated by commas" autocomplete="off" autocapitalize="none" /></label>
+    </div>
+  </dialog>
+
+  <dialog id="picker" aria-label="Subject">
+    <h2>Subject</h2>
+    <div id="p-list"></div>
+    <button type="button" id="p-new" class="pick new"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" /></svg>New subject</button>
+    <div id="p-form" hidden>
+      <input id="p-name" maxlength="60" placeholder="Name, e.g. Recipes" aria-label="Name of the new subject" autocomplete="off" enterkeyhint="done" />
+      <div id="p-colors" role="group" aria-label="Colour"></div>
+      <button type="button" id="p-create" class="btn primary">Create</button>
     </div>
   </dialog>
 

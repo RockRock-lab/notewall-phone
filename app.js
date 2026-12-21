@@ -222,16 +222,25 @@ document.querySelectorAll('dialog').forEach((d) => d.addEventListener('close', (
 const back = () => history.back();
 
 const E = { title: $('#e-title'), body: $('#e-body'), subject: $('#e-subject'), tags: $('#e-tags') };
-const chosen = () => (E.subject.value === 'none' ? null : E.subject.value);
+
+/** The subject of the note being edited, or picked for a new one; null = none. */
+function chosen() {
+  const n = snap().notes[ui.editing.uid];
+  const uid = n ? subjectOf(n) : ui.editing.subject;
+  return uid === 'none' ? null : uid;
+}
+
+function choose(subject) {
+  if (ui.editing.uid) setMeta(ui.editing.uid, { subject }); else ui.editing.subject = subject ?? 'none';
+  paintEditor();
+}
 
 /** Opens a note, or a new one (uid null), which is only made once something is written. */
 function edit(uid) {
-  ui.editing = { uid };
   const n = uid && snap().notes[uid];
   const list = subjects();
-  E.subject.replaceChildren(...list.map((s) => new Option(s.name, s.uid)));
   const last = Sync.data.lastSubject[wallId()];
-  E.subject.value = n ? subjectOf(n) : ui.subject !== 'all' ? ui.subject : list.some((s) => s.uid === last) ? last : 'none';
+  ui.editing = { uid, subject: n ? subjectOf(n) : ui.subject !== 'all' ? ui.subject : list.some((s) => s.uid === last) ? last : 'none' };
   $('#e-pictures').replaceChildren(...[uid && pictures(uid)].filter(Boolean));
   fill(n);
   openDialog($('#editor'));
@@ -251,7 +260,12 @@ function paintEditor() {
   $('#e-pin').setAttribute('aria-pressed', String(!!n?.meta.pinned));
   $('#e-done').setAttribute('aria-pressed', String(!!n?.meta.done));
   for (const id of ['#e-pin', '#e-done', '#e-delete']) $(id).disabled = !n;
-  $('#editor').style.setProperty('--c', snap().subjects[chosen()]?.color || 'var(--line)');
+  const s = snap().subjects[chosen()];
+  $('#editor').style.setProperty('--c', s?.color || 'var(--line)');
+  $('span', E.subject).textContent = s?.name || 'No subject';
+  $('i', E.subject).className = s ? 'dot' : 'dot none';
+  E.subject.classList.toggle('colored', !!s);
+  E.subject.setAttribute('aria-label', `Subject: ${s?.name || 'No subject'}`);
   E.body.style.height = 'auto';
   E.body.style.height = `${E.body.scrollHeight}px`;
   const links = Links.parts(E.body.value).filter((p) => p.url);
@@ -267,7 +281,55 @@ function typed() {
 E.title.addEventListener('input', typed);
 E.body.addEventListener('input', typed);
 E.body.addEventListener('paste', Links.pasteInto);
-E.subject.addEventListener('change', () => { if (ui.editing.uid) setMeta(ui.editing.uid, { subject: chosen() }); paintEditor(); });
+
+/* The list of subjects, in their colours, with "New subject" at the end. */
+const COLORS = ['#e5484d', '#f76b15', '#ffb224', '#30a46c', '#12a594', '#0090ff', '#3e63dd', '#8e4ec6', '#d6409f', '#ad7f58', '#8b8d98'];
+let newColor = COLORS[0];
+
+E.subject.addEventListener('click', () => {
+  $('#p-list').replaceChildren(...subjects().map((s) => h('button', {
+    type: 'button', class: `pick${s.color ? ' colored' : ''}`, color: s.color, 'aria-pressed': String((chosen() ?? 'none') === s.uid),
+    onclick: () => { choose(s.uid === 'none' ? null : s.uid); back(); },
+  }, h('i', { class: s.color ? 'dot' : 'dot none' }), s.name)));
+  $('#p-form').hidden = true;
+  $('#p-new').hidden = $('#p-list').hidden = false;
+  $('#picker h2').textContent = 'Subject';
+  openDialog($('#picker'));
+});
+$('#picker').addEventListener('click', (e) => { if (e.target === e.currentTarget) back(); }); // beside it
+
+function paintColors() {
+  $('#p-colors').replaceChildren(...COLORS.map((c) => h('button', {
+    type: 'button', class: 'swatch', color: c, 'aria-label': `Colour ${c}`, 'aria-pressed': String(c === newColor),
+    onclick: () => { newColor = c; paintColors(); },
+  })));
+}
+$('#p-new').addEventListener('click', () => {
+  const used = new Set(subjects().map((s) => s.color));
+  newColor = COLORS.find((c) => !used.has(c)) || COLORS[0];
+  paintColors();
+  $('#p-name').value = '';
+  $('#p-new').hidden = $('#p-list').hidden = true; // room for the keyboard
+  $('#picker h2').textContent = 'New subject';
+  $('#p-form').hidden = false;
+  $('#p-name').focus();
+});
+function createSubject() {
+  const name = $('#p-name').value.trim();
+  if (!name) { $('#p-name').focus(); return; }
+  const all = subjects().filter((s) => s.uid !== 'none');
+  let uid = all.find((s) => s.name.toLowerCase() === name.toLowerCase())?.uid; // there already
+  if (!uid) {
+    uid = Sync.randomId();
+    snap().subjects[uid] = { wall: wallId(), name, color: newColor, sort: Math.max(-1, ...all.map((s) => s.sort)) + 1, kind: null, at: Date.now() };
+    Sync.changed();
+  }
+  choose(uid);
+  back();
+}
+$('#p-create').addEventListener('click', createSubject);
+$('#p-name').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); createSubject(); } });
+
 E.tags.addEventListener('change', () => {
   const tags = [...new Set(E.tags.value.split(',').map((t) => t.trim().replace(/^#/, '')).filter(Boolean))];
   if (ui.editing.uid) setMeta(ui.editing.uid, { tags });

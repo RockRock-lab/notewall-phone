@@ -394,6 +394,29 @@ function typed() {
   paintEditor();
 }
 E.title.addEventListener('input', typed);
+
+/* Save: notes save themselves, but this says so and goes back to them. */
+$('#e-save').addEventListener('click', () => {
+  document.activeElement?.blur(); // puts the keyboard away, and takes in the tags
+  const uid = ui.editing?.uid;
+  const n = snap().notes[uid];
+  const kept = n && (Rich.plain(n.text.title).trim() || Rich.plain(n.text.body).trim() || Object.values(snap().images).some((i) => i.note === uid));
+  back(() => { if (kept) toast('Note saved'); });
+});
+
+// The note keeps to what the keyboard leaves in sight, so Save stays on screen.
+const sight = window.visualViewport;
+function fitEditor() {
+  const editor = $('#editor');
+  editor.style.height = `${sight.height}px`;
+  editor.style.top = `${sight.offsetTop}px`;
+  editor.style.bottom = 'auto';
+}
+if (sight) {
+  sight.addEventListener('resize', fitEditor);
+  sight.addEventListener('scroll', fitEditor);
+  fitEditor();
+}
 E.body.addEventListener('input', typed);
 
 /* The list of subjects, in their colours, with "New subject" at the end. */

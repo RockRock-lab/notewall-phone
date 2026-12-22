@@ -1,0 +1,23 @@
+/* Bold, italic, links and checklists (rich.js), on the PC and the phone. */
+.rich { outline: 0; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
+.rich[contenteditable="true"] { cursor: text; }
+.rich.single { white-space: nowrap; overflow: hidden; }
+.rich b { font-weight: 800; }
+.rich a { color: var(--accent); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+.rich[data-empty] { position: relative; }
+.rich[data-empty]::before { content: attr(data-placeholder); position: absolute; color: var(--muted); opacity: .75; pointer-events: none; }
+
+/* A checklist line: the box sits in the line's left margin. */
+.rich .ck { position: relative; padding-left: 1.75em; min-height: 1.45em; }
+.rich .ck::after {
+  content: ""; position: absolute; left: .1em; top: .14em; box-sizing: border-box;
+  width: 1.15em; height: 1.15em; border: 2px solid var(--muted); border-radius: 4px; cursor: pointer;
+}
+.rich .ck.on { color: var(--muted); text-decoration: line-through; }
+.rich .ck.on a, .rich .ck.on b { color: var(--muted); }
+.rich .ck.on::after { border-color: #30a46c; background: #30a46c; }
+/* The tick is drawn, not a picture: the phone page allows no data: images. */
+.rich .ck.on::before {
+  content: ""; position: absolute; z-index: 1; left: .49em; top: .29em; width: .28em; height: .56em;
+  border: solid #fff; border-width: 0 .14em .14em 0; transform: rotate(45deg); pointer-events: none;
+}

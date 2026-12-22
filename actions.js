@@ -29,18 +29,6 @@ function paintTagIdeas() {
   }, `#${t}`)));
 }
 
-// Enter in a list goes on with the list; Enter on an empty item ends it.
-E.body.addEventListener('beforeinput', (e) => {
-  if (e.inputType !== 'insertLineBreak' || !e.cancelable || E.body.selectionStart !== E.body.selectionEnd) return;
-  const at = E.body.selectionStart;
-  const from = E.body.value.lastIndexOf('\n', at - 1) + 1;
-  const m = /^(\s*)([-*•]|(\d{1,3})([.)]))(\s+)/.exec(E.body.value.slice(from, at));
-  if (!m) return;
-  e.preventDefault();
-  if (from + m[0].length === at) E.body.setRangeText('', from, at, 'end');
-  else E.body.setRangeText(`\n${m[1]}${m[3] ? Number(m[3]) + 1 + m[4] : m[2]}${m[5]}`, at, at, 'end');
-  typed();
-});
 E.title.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); E.body.focus(); } });
 
 /* ----------------------------- Pictures --------------------------------- */
@@ -104,13 +92,13 @@ function tick(uid) {
   if (done && Prefs.get('done') !== 'place') toast('Done', 'Undo', () => { setMeta(uid, { done: false }); render(); });
 }
 
-/** A note's text with its links written out. */
-const plain = (text) => Links.parts(text).map((p) => (p.url ? `${p.text} (${p.url})` : p.text)).join('');
+/** A note's words as sent elsewhere: links written out, checklist lines boxed. */
+const plain = (text) => Rich.toText(text);
 
 async function copyNote(n) {
   const text = [n.text.title.trim(), n.text.body].filter(Boolean).join('\n');
   try {
-    if (Links.has(text)) await Links.copy(text); else await navigator.clipboard.writeText(text);
+    await Rich.copy(text).catch(() => navigator.clipboard.writeText(plain(text)));
     toast('Copied');
   } catch { toast('The phone didn’t allow copying'); }
 }
@@ -138,12 +126,12 @@ function openActions(uid) {
   });
   const share = () => {
     // Asked for right in the tap: the phone allows it only then.
-    navigator.share({ title: n.text.title.trim() || undefined, text: plain(n.text.body) || n.text.title }).catch(() => {});
+    navigator.share({ title: Rich.plain(n.text.title).trim() || undefined, text: plain(n.text.body) || plain(n.text.title) }).catch(() => {});
     back();
   };
 
   sheet.replaceChildren(...[
-    h('h2', {}, n.text.title.trim() || n.text.body.trim().split('\n')[0].slice(0, 80) || 'Note'),
+    h('h2', {}, Rich.plain(n.text.title).trim() || Rich.plain(n.text.body).trim().split('\n')[0].slice(0, 80) || 'Note'),
     !editing && act(ICON.pin, n.meta.pinned ? 'Unpin' : 'Pin to the top', then(() => setMeta(uid, { pinned: !n.meta.pinned }))),
     !editing && act(ICON.done, n.meta.done ? 'Not done' : 'Done', () => back(() => tick(uid))),
     !editing && act(ICON.subject, 'Subject…', () => openPicker(subjectOf(n), (s) => { setMeta(uid, { subject: s }); render(); }, sheet)),

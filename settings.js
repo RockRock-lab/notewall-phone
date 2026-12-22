@@ -96,7 +96,7 @@ function trashRows() {
   return [
     h('p', { class: 'hint small' }, 'Your PC removes notes from the trash for good after 30 days.'),
     ...all.map((n) => h('article', { class: 'card' },
-      n.text.title.trim() ? h('h3', {}, n.text.title) : null,
+      n.text.title.trim() ? h('h3', {}, Rich.plain(n.text.title)) : null,
       h('div', { class: 'body' }, plain(n.text.body).slice(0, 600)),
       h('p', { class: 'small' }, `Deleted ${ago(n.meta.deleted)}`),
       h('div', { class: 'pair' },

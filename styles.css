@@ -65,7 +65,7 @@ h1, h2, h3, p { margin: 0; }
 .card { border: 1px solid var(--line); border-radius: 12px; background: var(--card); padding: 12px 14px 8px; margin-bottom: 10px; overflow: hidden; }
 .card.colored { border-top: 4px solid var(--c); background: color-mix(in srgb, var(--c) var(--tint), var(--card)); }
 .card.done { opacity: .6; filter: grayscale(.7); }
-.card h3 { font-size: calc(16.5px * var(--ts)); margin-bottom: 3px; overflow-wrap: anywhere; }
+.card h3 { font-weight: 600; font-size: calc(16.5px * var(--ts)); margin-bottom: 3px; overflow-wrap: anywhere; }
 .card .body {
   --max: 15.5em; max-height: var(--max); overflow: hidden; white-space: pre-wrap; overflow-wrap: anywhere; font-size: calc(16px * var(--ts));
   -webkit-mask: linear-gradient(#000 calc(var(--max) - 2em), transparent var(--max)); mask: linear-gradient(#000 calc(var(--max) - 2em), transparent var(--max));
@@ -113,8 +113,11 @@ dialog::backdrop { background: rgba(0, 0, 0, .5); }
 .swatch[aria-pressed="true"] { box-shadow: 0 0 0 3px var(--panel), 0 0 0 6px var(--c); }
 #editor .page { flex: 1; overflow-y: auto; padding: 14px 16px calc(40px + env(safe-area-inset-bottom)); width: 100%; max-width: 720px; margin: 0 auto; }
 #e-title, #e-body { display: block; width: 100%; border: 0; outline: 0; background: none; padding: 0; }
-#e-title { font-size: calc(20px * var(--ts)); font-weight: 700; margin-bottom: 10px; }
-#e-body { resize: none; overflow: hidden; min-height: 34dvh; font-size: calc(17px * var(--ts)); line-height: 1.5; }
+#e-title { min-height: 30px; }
+.rich .ck::after { width: 1.3em; height: 1.3em; }
+.rich .ck.on::before { left: .57em; top: .32em; width: .3em; height: .64em; }
+#e-title { font-size: calc(20px * var(--ts)); font-weight: 550; margin-bottom: 10px; }
+#e-body { min-height: 34dvh; font-size: calc(17px * var(--ts)); line-height: 1.5; }
 #e-links { display: flex; flex-wrap: wrap; gap: 8px; }
 #e-links a { padding: 8px 12px; border-radius: 18px; border: 1px solid var(--line); text-decoration: none; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #e-links a::before { content: "↗ "; }

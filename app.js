@@ -156,10 +156,21 @@ function toast(text, action, run) {
   toastTimer = setTimeout(() => { el.hidden = true; }, action ? 7000 : 3500);
 }
 
-function linked(text) {
-  return Links.parts(text).map((p) => (p.url
-    ? h('a', { href: p.url, target: '_blank', rel: 'noopener noreferrer', onclick: (e) => e.stopPropagation() }, p.text)
-    : p.text));
+/** A note's text on a card; its boxes can be ticked without opening it. */
+function preview(n) {
+  const el = Rich.render(h('div', { class: 'body' }), n.text.body);
+  el.addEventListener('click', (e) => {
+    if (e.target.closest('a')) { e.stopPropagation(); e.target.closest('a').target = '_blank'; return; }
+    const line = e.target.closest('.ck');
+    if (!line || e.clientX - line.getBoundingClientRect().left > parseFloat(getComputedStyle(line).paddingLeft)) return;
+    e.stopPropagation();
+    const at = [...el.children].indexOf(line);
+    const lines = n.text.body.split('\n');
+    lines[at] = lines[at].replace(/^- \[( |x|X)\]/, (all, mark) => (mark === ' ' ? '- [x]' : '- [ ]'));
+    setText(n.uid, n.text.title, lines.join('\n'));
+    render();
+  });
+  return el;
 }
 
 function pictures(uid) {
@@ -184,8 +195,8 @@ function card(n) {
   const s = snap().subjects[n.meta.subject];
   return h('article', { class: `card${n.meta.done ? ' done' : ''}${s ? ' colored' : ''}`, color: s?.color, tabindex: 0, 'data-id': n.uid,
     onclick: () => edit(n.uid), onkeydown: (e) => { if (e.key === 'Enter' && e.target === e.currentTarget) edit(n.uid); } },
-  n.text.title.trim() ? h('h3', {}, n.text.title) : null,
-  n.text.body.trim() ? h('div', { class: 'body' }, linked(n.text.body)) : null,
+  n.text.title.trim() ? Rich.render(h('h3', {}), n.text.title) : null,
+  n.text.body.trim() ? preview(n) : null,
   !n.text.title.trim() && !n.text.body.trim() ? h('div', { class: 'body muted' }, 'Empty note') : null,
   pictures(n.uid),
   h('footer', {},
@@ -231,7 +242,7 @@ function render() {
 
   const terms = ui.search.toLowerCase().split(/\s+/).filter(Boolean);
   const says = (n) => {
-    const hay = `${n.text.title}\n${n.text.body}\n${n.meta.tags.join(' ')}\n${snap().subjects[n.meta.subject]?.name || ''}`.toLowerCase();
+    const hay = `${Rich.plain(n.text.title)}\n${Rich.plain(n.text.body)}\n${n.meta.tags.join(' ')}\n${snap().subjects[n.meta.subject]?.name || ''}`.toLowerCase();
     return terms.every((t) => hay.includes(t));
   };
   const fits = all.filter((n) => (ui.subject === 'all' || subjectOf(n) === ui.subject) && (!ui.tag || n.meta.tags.includes(ui.tag)) && says(n));
@@ -322,6 +333,17 @@ function chosen() {
   return uid === 'none' ? null : uid;
 }
 
+const openLink = (url) => window.open(url, '_blank', 'noopener,noreferrer');
+Rich.make(E.title, { multiline: false, placeholder: 'Title', onLink: openLink });
+Rich.make(E.body, { placeholder: 'Type or paste anything…', onLink: openLink, bullets: true });
+$('#e-list').addEventListener('click', () => {
+  E.body.value = Rich.toggleList(E.body.value);
+  typed();
+  E.body.focus();
+  const end = Rich.plain(E.body.value).length;
+  E.body.setSelectionRange(end, end);
+});
+
 function choose(subject) {
   if (ui.editing.uid) setMeta(ui.editing.uid, { subject }); else ui.editing.subject = subject ?? 'none';
   paintEditor();
@@ -360,8 +382,7 @@ function paintEditor() {
   $('i', E.subject).className = s ? 'dot' : 'dot none';
   E.subject.classList.toggle('colored', !!s);
   E.subject.setAttribute('aria-label', `Subject: ${s?.name || 'No subject'}`);
-  E.body.style.height = 'auto';
-  E.body.style.height = `${E.body.scrollHeight}px`;
+  $('#e-list').setAttribute('aria-pressed', String(Rich.isList(E.body.value)));
   const links = Links.parts(E.body.value).filter((p) => p.url);
   $('#e-links').replaceChildren(...links.map((p) => h('a', { href: p.url, target: '_blank', rel: 'noopener noreferrer' }, p.text)));
 }
@@ -369,12 +390,11 @@ function paintEditor() {
 function typed() {
   const { uid } = ui.editing;
   if (uid) setText(uid, E.title.value, E.body.value);
-  else if (E.title.value.trim() || E.body.value.trim()) ui.editing.uid = addNote(E.title.value, E.body.value, chosen());
+  else if (Rich.plain(E.title.value).trim() || Rich.plain(E.body.value).trim() || Rich.isList(E.body.value)) ui.editing.uid = addNote(E.title.value, E.body.value, chosen());
   paintEditor();
 }
 E.title.addEventListener('input', typed);
 E.body.addEventListener('input', typed);
-E.body.addEventListener('paste', Links.pasteInto);
 
 /* The list of subjects, in their colours, with "New subject" at the end. */
 const COLORS = ['#e5484d', '#f76b15', '#ffb224', '#30a46c', '#12a594', '#0090ff', '#3e63dd', '#8e4ec6', '#d6409f', '#ad7f58', '#8b8d98'];
@@ -438,7 +458,7 @@ $('#editor').addEventListener('close', () => {
   const n = snap().notes[uid];
   ui.editing = null;
   // Everything was deleted again: the note isn't worth keeping.
-  if (n && !n.meta.deleted && !n.text.title.trim() && !n.text.body.trim() && !Object.values(snap().images).some((i) => i.note === uid)) {
+  if (n && !n.meta.deleted && !Rich.plain(n.text.title).trim() && !Rich.plain(n.text.body).trim() && !Object.values(snap().images).some((i) => i.note === uid)) {
     setMeta(uid, { deleted: Date.now() });
   }
   render();

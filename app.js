@@ -376,6 +376,7 @@ function paintEditor() {
   for (const id of ['#e-pin', '#e-done', '#e-more']) $(id).disabled = !n;
   $('#e-when').textContent = n ? `Changed ${ago(n.updated)}` : '';
   paintTagIdeas();
+  $('#e-saved').hidden = !n; // nothing written yet: nothing to have saved
   const s = snap().subjects[chosen()];
   $('#editor').style.setProperty('--c', s?.color || 'var(--line)');
   $('span', E.subject).textContent = s?.name || 'No subject';
@@ -395,13 +396,10 @@ function typed() {
 }
 E.title.addEventListener('input', typed);
 
-/* Save: notes save themselves, but this says so and goes back to them. */
+/* Back to the wall. The note is saved as you type, so there is nothing to do first. */
 $('#e-save').addEventListener('click', () => {
   document.activeElement?.blur(); // puts the keyboard away, and takes in the tags
-  const uid = ui.editing?.uid;
-  const n = snap().notes[uid];
-  const kept = n && (Rich.plain(n.text.title).trim() || Rich.plain(n.text.body).trim() || Object.values(snap().images).some((i) => i.note === uid));
-  back(() => { if (kept) toast('Note saved'); });
+  back();
 });
 
 // The note keeps to what the keyboard leaves in sight, so Save stays on screen.

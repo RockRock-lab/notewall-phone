@@ -89,8 +89,9 @@ dialog { color: var(--text); border: 0; padding: 0; }
 dialog::backdrop { background: rgba(0, 0, 0, .5); }
 #editor { width: 100vw; max-width: none; height: 100dvh; max-height: none; margin: 0; background: var(--panel); }
 #editor[open] { display: flex; flex-direction: column; }
-.save-bar { flex: none; padding: 8px 16px calc(8px + env(safe-area-inset-bottom)); border-top: 1px solid var(--line); background: var(--panel); }
-#e-save { display: block; width: 100%; max-width: 688px; margin: 0 auto; min-height: 48px; font-size: 16px; }
+/* The note is saved already: this says so, and puts you back on your wall. */
+#e-save { position: absolute; right: 12px; bottom: calc(10px + env(safe-area-inset-bottom)); display: flex; align-items: center; gap: 10px; height: 44px; min-width: 44px; justify-content: center; padding: 0 13px; border: 1px solid var(--line); border-radius: 22px; background: var(--card); box-shadow: 0 3px 12px rgba(0, 0, 0, .25); font-size: 13.5px; color: var(--muted); }
+#e-save svg { width: 20px; height: 20px; color: var(--accent); }
 #editor .bar { border-bottom: 3px solid var(--c); padding: calc(6px + env(safe-area-inset-top)) 8px 6px 4px; }
 #e-subject { flex: 1; min-width: 0; min-height: 40px; display: flex; align-items: center; gap: 9px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); padding: 0 10px; margin-right: 4px; font-weight: 600; text-align: left; }
 #e-subject.colored, .pick.colored { border-color: color-mix(in srgb, var(--c) 45%, transparent); background: color-mix(in srgb, var(--c) 20%, var(--panel)); }
@@ -112,7 +113,7 @@ dialog::backdrop { background: rgba(0, 0, 0, .5); }
 .colors { display: flex; flex-wrap: wrap; gap: 10px; }
 .swatch { width: 40px; height: 40px; border: 0; border-radius: 50%; background: var(--c); }
 .swatch[aria-pressed="true"] { box-shadow: 0 0 0 3px var(--panel), 0 0 0 6px var(--c); }
-#editor .page { flex: 1; min-height: 0; overflow-y: auto; padding: 14px 16px 24px; width: 100%; max-width: 720px; margin: 0 auto; }
+#editor .page { flex: 1; min-height: 0; overflow-y: auto; scroll-padding-bottom: 72px; padding: 14px 16px calc(76px + env(safe-area-inset-bottom)); width: 100%; max-width: 720px; margin: 0 auto; }
 #e-title, #e-body { display: block; width: 100%; border: 0; outline: 0; background: none; padding: 0; }
 #e-title { min-height: 30px; }
 .rich .ck::after { width: 1.3em; height: 1.3em; }

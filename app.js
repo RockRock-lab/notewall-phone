@@ -418,12 +418,43 @@ $('#e-shade').addEventListener('click', () => showMenu(false));
 $('#e-menu').addEventListener('click', (e) => { if (e.target.closest('button')) showMenu(false); });
 $('#editor').addEventListener('close', () => showMenu(false));
 // Opening the menu leaves the keyboard up and the cursor where it was.
-for (const el of ['#e-plus', '#e-menu', '#e-shade']) $(el).addEventListener('mousedown', (e) => e.preventDefault());
+for (const el of ['#e-plus', '#e-menu', '#e-shade', '#e-flags']) $(el).addEventListener('mousedown', (e) => e.preventDefault());
 $('#e-tag').addEventListener('click', () => {
   ui.editing.tags = true;
   paintEditor();
   E.tags.focus();
   E.tags.scrollIntoView({ block: 'nearest' });
+});
+
+/* The icons beside + take their thing off the note again. */
+$('#f-done').addEventListener('click', () => $('#e-done').click());
+$('#f-list').addEventListener('click', () => {
+  const before = E.body.value;
+  const editing = ui.editing;
+  E.body.value = Rich.toggleList(E.body.value);
+  typed();
+  toast('Checklist removed', 'Undo', () => { if (ui.editing === editing) { E.body.value = before; typed(); } });
+});
+$('#f-tag').addEventListener('click', () => {
+  const { uid } = ui.editing;
+  const before = [...snap().notes[uid].meta.tags];
+  const put = (tags) => {
+    setMeta(uid, { tags });
+    if (ui.editing?.uid === uid) { E.tags.value = tags.join(', '); paintEditor(); } else render();
+  };
+  if (document.activeElement === E.tags) E.tags.blur();
+  ui.editing.tags = false;
+  put([]);
+  toast('Tags removed', 'Undo', () => put(before));
+});
+$('#f-picture').addEventListener('click', () => {
+  const { uid } = ui.editing;
+  const ids = Object.entries(snap().images).filter(([, i]) => i.note === uid).map(([id]) => id);
+  const what = ids.length > 1 ? `these ${ids.length} pictures` : 'this picture';
+  if (!confirm(`Remove ${what} from the note, on every device?`)) return;
+  Sync.remove(...ids);
+  paintPictures();
+  paintEditor();
 });
 
 /* Back to the wall. The note is saved as you type, so there is nothing to do first. */

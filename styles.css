@@ -188,7 +188,7 @@ dialog::backdrop { background: rgba(0, 0, 0, .5); }
 .more { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; padding: 14px 0; }
 #e-tag-ideas { display: flex; flex-wrap: wrap; gap: 8px; }
 #e-tag-ideas button { min-height: 40px; padding: 0 13px; border: 1px solid var(--line); border-radius: 20px; background: none; color: var(--muted); font-size: 14.5px; }
-#editor .foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-top: 18px; }
+#editor .foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding-top: 18px; }
 #editor .foot .btn, .tools .btn { display: inline-flex; align-items: center; gap: 9px; font-weight: 500; }
 /* What can be done with the note's words, under the picture button, so the top is the subject's. */
 .tools { display: flex; flex-wrap: wrap; gap: 8px; padding-top: 8px; }

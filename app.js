@@ -384,6 +384,17 @@ function paintEditor() {
   E.subject.classList.toggle('colored', !!s);
   E.subject.setAttribute('aria-label', `Subject: ${s?.name || 'No subject'}`);
   $('#e-list').setAttribute('aria-pressed', String(Rich.isList(E.body.value)));
+  // What this note has, shown beside the + button.
+  const has = {
+    tag: !!n?.meta.tags.length,
+    picture: !!ui.editing.uid && Object.values(snap().images).some((i) => i.note === ui.editing.uid),
+    list: Rich.isList(E.body.value),
+    done: !!n?.meta.done,
+  };
+  for (const [name, on] of Object.entries(has)) $(`#f-${name}`).hidden = !on;
+  // The Tags line is there once there are tags, or when asked for.
+  $('#e-tagrow').hidden = !has.tag && !ui.editing.tags;
+  $('#e-tag-ideas').hidden = $('#e-tagrow').hidden;
   const links = Links.parts(E.body.value).filter((p) => p.url);
   $('#e-links').replaceChildren(...links.map((p) => h('a', { href: p.url, target: '_blank', rel: 'noopener noreferrer' }, p.text)));
 }
@@ -395,6 +406,25 @@ function typed() {
   paintEditor();
 }
 E.title.addEventListener('input', typed);
+
+/* The + menu: what can be added to a note. It shuts on a choice or a tap elsewhere. */
+function showMenu(on) {
+  $('#e-menu').classList.toggle('open', on);
+  $('#e-shade').hidden = !on;
+  $('#e-plus').setAttribute('aria-expanded', String(on));
+}
+$('#e-plus').addEventListener('click', () => showMenu($('#e-plus').getAttribute('aria-expanded') !== 'true'));
+$('#e-shade').addEventListener('click', () => showMenu(false));
+$('#e-menu').addEventListener('click', (e) => { if (e.target.closest('button')) showMenu(false); });
+$('#editor').addEventListener('close', () => showMenu(false));
+// Opening the menu leaves the keyboard up and the cursor where it was.
+for (const el of ['#e-plus', '#e-menu', '#e-shade']) $(el).addEventListener('mousedown', (e) => e.preventDefault());
+$('#e-tag').addEventListener('click', () => {
+  ui.editing.tags = true;
+  paintEditor();
+  E.tags.focus();
+  E.tags.scrollIntoView({ block: 'nearest' });
+});
 
 /* Back to the wall. The note is saved as you type, so there is nothing to do first. */
 $('#e-save').addEventListener('click', () => {

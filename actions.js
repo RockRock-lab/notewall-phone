@@ -7,7 +7,7 @@ function saveTags() {
   // Written the way the PC writes them, so the same tag is one tag everywhere.
   const tags = [...new Set(E.tags.value.split(',')
     .map((t) => t.trim().replace(/^#+/, '').toLowerCase().replace(/\s+/g, '-').slice(0, 40)).filter(Boolean))];
-  if (n && tags.join() !== n.meta.tags.join()) setMeta(ui.editing.uid, { tags });
+  if (n && tags.join() !== n.meta.tags.join()) { setMeta(ui.editing.uid, { tags }); paintEditor(); } // the tag icon too
   return tags;
 }
 E.tags.addEventListener('change', () => { E.tags.value = saveTags().join(', '); paintTagIdeas(); });
@@ -61,7 +61,7 @@ async function attach(uid, files) {
 function removePicture(id) {
   if (!confirm('Remove this picture from the note, on every device?')) return;
   Sync.remove(id);
-  back(() => { if (ui.editing) paintPictures(); });
+  back(() => { if (ui.editing) { paintPictures(); paintEditor(); } });
 }
 
 $('#e-picture').addEventListener('click', () => $('#e-file').click());
@@ -73,6 +73,7 @@ $('#e-file').addEventListener('change', async (e) => {
   editing.uid ||= addNote(E.title.value, E.body.value, chosen());
   paintEditor();
   await attach(editing.uid, files);
+  if (ui.editing === editing) paintEditor(); // the picture icon
   if (ui.editing === editing) paintPictures(); else render();
 });
 

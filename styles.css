@@ -31,7 +31,6 @@ h1, h2, h3, p { margin: 0; }
 .icon { display: grid; place-items: center; width: 44px; height: 44px; flex: none; border: 0; border-radius: 10px; background: none; color: var(--muted); }
 .icon:disabled { opacity: .35; }
 .icon[aria-pressed="true"] { color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, transparent); }
-#e-done[aria-pressed="true"] { color: var(--ok); background: color-mix(in srgb, var(--ok) 14%, transparent); }
 
 #welcome { min-height: 100dvh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; padding: 32px 28px; text-align: center; max-width: 440px; margin: 0 auto; }
 #welcome h1 { font-size: 28px; }
@@ -90,9 +89,9 @@ dialog::backdrop { background: rgba(0, 0, 0, .5); }
 #editor { width: 100vw; max-width: none; height: 100dvh; max-height: none; margin: 0; background: var(--panel); }
 #editor[open] { display: flex; flex-direction: column; }
 /* The note is saved already: this says so, and puts you back on your wall. */
-#e-save { position: absolute; right: 14px; bottom: calc(12px + env(safe-area-inset-bottom)); display: flex; align-items: center; justify-content: center; gap: 10px; height: 52px; min-width: 52px; padding: 0 15px; border: 0; border-radius: 26px; background: var(--accent); color: #fff; box-shadow: 0 6px 18px rgba(0, 0, 0, .35); font-size: 16px; font-weight: 700; }
+#e-save { position: absolute; right: 14px; bottom: calc(12px + env(safe-area-inset-bottom)); display: flex; align-items: center; justify-content: center; gap: 10px; height: 42px; min-width: 42px; padding: 0 14px; border: 0; border-radius: 21px; background: var(--accent); color: #fff; box-shadow: 0 6px 18px rgba(0, 0, 0, .35); font-size: 15px; font-weight: 700; }
 [data-theme="dark"] #e-save { color: #10131c; }
-#e-save svg { width: 22px; height: 22px; stroke-width: 2.2; }
+#e-save svg { width: 20px; height: 20px; stroke-width: 2.2; }
 #editor .bar { border-bottom: 3px solid var(--c); padding: calc(6px + env(safe-area-inset-top)) 8px 6px 4px; }
 #e-subject { flex: 1; min-width: 0; min-height: 40px; display: flex; align-items: center; gap: 9px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); padding: 0 10px; margin-right: 4px; font-weight: 600; text-align: left; }
 #e-subject.colored, .pick.colored { border-color: color-mix(in srgb, var(--c) 45%, transparent); background: color-mix(in srgb, var(--c) 20%, var(--panel)); }
@@ -189,17 +188,6 @@ dialog::backdrop { background: rgba(0, 0, 0, .5); }
 .more { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; padding: 14px 0; }
 #e-tag-ideas { display: flex; flex-wrap: wrap; gap: 8px; }
 #e-tag-ideas button { min-height: 40px; padding: 0 13px; border: 1px solid var(--line); border-radius: 20px; background: none; color: var(--muted); font-size: 14.5px; }
-#editor .foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding-top: 18px; }
-#editor .foot .btn, .tools .btn { display: inline-flex; align-items: center; gap: 9px; font-weight: 500; }
-/* What can be done with the note's words, under the picture button, so the top is the subject's. */
-.tools { display: flex; flex-wrap: wrap; gap: 8px; padding-top: 8px; }
-/* Secondary: quiet, so that Saved is what stands out. */
-#editor .foot .btn, #editor .tools .btn { min-height: 40px; padding: 8px 10px; border-color: transparent; background: none; color: var(--muted); font-size: 14px; font-weight: 500; }
-#editor .foot, #editor .tools { margin-left: -10px; }
-#editor .foot .btn svg, #editor .tools .btn svg { width: 18px; height: 18px; }
-#editor .foot #e-done[aria-pressed="true"] { color: var(--ok); }
-#editor .tools #e-list[aria-pressed="true"] { color: var(--accent); }
-#e-list[aria-pressed="true"] { color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, var(--panel)); }
 .changed { margin: -6px 4px 8px; }
 #sync.off i { background: none; border: 2px solid var(--muted); }
 #pull { height: 0; display: grid; place-items: center; overflow: hidden; }
@@ -211,3 +199,23 @@ dialog::backdrop { background: rgba(0, 0, 0, .5); }
 #toast button { border: 0; background: none; color: #9db4ff; font-weight: 700; padding: 6px; }
 .doc { max-width: 640px; margin: 0 auto; padding: 32px 20px 64px; display: grid; gap: 14px; }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
+
+/* The + button, what the note has, and the menu that opens over the note. */
+#e-dock { position: absolute; z-index: 3; left: 14px; bottom: calc(12px + env(safe-area-inset-bottom)); display: flex; align-items: center; gap: 12px; }
+#e-plus { display: grid; place-items: center; width: 42px; height: 42px; padding: 0; border: 1px solid var(--line); border-radius: 50%; background: var(--card); box-shadow: 0 3px 12px rgba(0, 0, 0, .25); }
+#e-plus svg { width: 22px; height: 22px; transition: transform .18s ease; }
+#e-plus[aria-expanded="true"] svg { transform: rotate(45deg); }
+#e-flags { display: flex; gap: 10px; color: var(--accent); }
+#e-flags i { display: flex; }
+#e-flags svg { width: 20px; height: 20px; }
+#f-done { color: var(--ok); }
+#e-shade { position: absolute; inset: 0; z-index: 2; }
+#e-menu { position: absolute; left: 0; bottom: 52px; width: 210px; padding: 4px 0; border: 1px solid var(--line); border-radius: 14px; background: var(--card); box-shadow: 0 10px 30px rgba(0, 0, 0, .45);
+  opacity: 0; visibility: hidden; transform: translateY(8px) scale(.96); transform-origin: bottom left; transition: opacity .18s ease, transform .18s ease, visibility 0s .18s; }
+#e-menu.open { opacity: 1; visibility: visible; transform: none; transition: opacity .18s ease, transform .18s ease, visibility 0s; }
+#e-menu button { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 46px; padding: 0 16px; border: 0; background: none; text-align: left; }
+#e-menu button + button { border-top: 1px solid var(--line); }
+#e-menu button svg { width: 19px; height: 19px; color: var(--muted); }
+#e-menu button:disabled { opacity: .4; }
+#e-menu button[aria-pressed="true"], #e-menu button[aria-pressed="true"] svg { color: var(--accent); }
+#e-menu #e-done[aria-pressed="true"], #e-menu #e-done[aria-pressed="true"] svg { color: var(--ok); }

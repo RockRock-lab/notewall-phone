@@ -56,16 +56,20 @@
       <div id="e-body"></div>
       <div id="e-links"></div>
       <div id="e-pictures"></div>
-      <label class="tags">Tags <input id="e-tags" placeholder="separated by commas" autocomplete="off" autocapitalize="none" enterkeyhint="done" /></label>
+      <label class="tags" id="e-tagrow" hidden>Tags <input id="e-tags" placeholder="separated by commas" autocomplete="off" autocapitalize="none" enterkeyhint="done" /></label>
       <div id="e-tag-ideas"></div>
-      <div class="foot">
-        <button type="button" id="e-picture" class="btn"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2" /><circle cx="9" cy="10" r="1.6" /><path d="m4 18 5-4 3 2 4-4 4 4" /></svg>Add a picture</button>
-        <button type="button" id="e-done" class="btn" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5" /></svg><span>Mark done</span></button>
-      </div>
-      <div class="tools">
-        <button type="button" id="e-list" class="btn" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="m3 6 2 2 3-4" /><path d="m3 17 2 2 3-4" /><path d="M12 6h9M12 17h9" /></svg>Checklist</button>
-      </div>
       <input id="e-file" type="file" accept="image/*" multiple hidden />
+    </div>
+    <div id="e-shade" hidden></div>
+    <div id="e-dock">
+      <div id="e-menu" role="menu" aria-label="Add to this note">
+        <button type="button" role="menuitem" id="e-tag"><svg viewBox="0 0 24 24"><path d="M3 12V4h8l10 10-8 8z" /><circle cx="7.5" cy="8.5" r="1" /></svg><span>Tags</span></button>
+        <button type="button" role="menuitem" id="e-picture"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2" /><circle cx="9" cy="10" r="1.6" /><path d="m4 18 5-4 3 2 4-4 4 4" /></svg><span>Picture</span></button>
+        <button type="button" role="menuitem" id="e-list" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="m3 6 2 2 3-4" /><path d="m3 17 2 2 3-4" /><path d="M12 6h9M12 17h9" /></svg><span>Checklist</span></button>
+        <button type="button" role="menuitem" id="e-done" aria-pressed="false"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" /><path d="m8 12 3 3 5-6" /></svg><span>Mark done</span></button>
+      </div>
+      <button type="button" id="e-plus" aria-label="Add to this note" aria-haspopup="menu" aria-expanded="false"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" /></svg></button>
+      <div id="e-flags"><i id="f-tag" role="img" aria-label="Has tags" hidden><svg viewBox="0 0 24 24"><path d="M3 12V4h8l10 10-8 8z" /><circle cx="7.5" cy="8.5" r="1" /></svg></i><i id="f-picture" role="img" aria-label="Has a picture" hidden><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2" /><circle cx="9" cy="10" r="1.6" /><path d="m4 18 5-4 3 2 4-4 4 4" /></svg></i><i id="f-list" role="img" aria-label="Checklist" hidden><svg viewBox="0 0 24 24"><path d="m3 6 2 2 3-4" /><path d="m3 17 2 2 3-4" /><path d="M12 6h9M12 17h9" /></svg></i><i id="f-done" role="img" aria-label="Done" hidden><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" /><path d="m8 12 3 3 5-6" /></svg></i></div>
     </div>
     <button type="button" id="e-save" aria-label="Back to your notes"><span id="e-saved">Saved</span><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5" /><rect x="14" y="3" width="7" height="7" rx="1.5" /><rect x="3" y="14" width="7" height="7" rx="1.5" /><rect x="14" y="14" width="7" height="7" rx="1.5" /></svg></button>
   </dialog>

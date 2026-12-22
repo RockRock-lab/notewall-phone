@@ -119,7 +119,7 @@ dialog::backdrop { background: rgba(0, 0, 0, .5); }
 .rich .ck::after { width: 1.3em; height: 1.3em; }
 .rich .ck.on::before { left: .57em; top: .32em; width: .3em; height: .64em; }
 #e-title { font-size: calc(20px * var(--ts)); font-weight: 550; margin-bottom: 10px; }
-#e-body { min-height: 34dvh; font-size: calc(17px * var(--ts)); line-height: 1.5; }
+#e-body { min-height: 130px; font-size: calc(17px * var(--ts)); line-height: 1.5; }
 #e-links { display: flex; flex-wrap: wrap; gap: 8px; }
 #e-links a { padding: 8px 12px; border-radius: 18px; border: 1px solid var(--line); text-decoration: none; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #e-links a::before { content: "↗ "; }
@@ -189,8 +189,11 @@ dialog::backdrop { background: rgba(0, 0, 0, .5); }
 #e-tag-ideas { display: flex; flex-wrap: wrap; gap: 8px; }
 #e-tag-ideas button { min-height: 40px; padding: 0 13px; border: 1px solid var(--line); border-radius: 20px; background: none; color: var(--muted); font-size: 14.5px; }
 #editor .foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-top: 18px; }
-#editor .foot .btn { display: inline-flex; align-items: center; gap: 9px; font-weight: 500; }
-#e-when { text-align: right; }
+#editor .foot .btn, .tools .btn { display: inline-flex; align-items: center; gap: 9px; font-weight: 500; }
+/* What can be done with the note's words, under the picture button, so the top is the subject's. */
+.tools { display: flex; flex-wrap: wrap; gap: 8px; padding-top: 8px; }
+#e-list[aria-pressed="true"] { color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, var(--panel)); }
+.changed { margin: -6px 4px 8px; }
 #sync.off i { background: none; border: 2px solid var(--muted); }
 #pull { height: 0; display: grid; place-items: center; overflow: hidden; }
 #pull i { width: 22px; height: 22px; border: 3px solid var(--line); border-top-color: var(--accent); border-radius: 50%; }

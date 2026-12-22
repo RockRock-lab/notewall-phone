@@ -374,7 +374,7 @@ function paintEditor() {
   $('#e-pin').setAttribute('aria-pressed', String(!!n?.meta.pinned));
   $('#e-done').setAttribute('aria-pressed', String(!!n?.meta.done));
   for (const id of ['#e-pin', '#e-done', '#e-more']) $(id).disabled = !n;
-  $('#e-when').textContent = n ? `Changed ${ago(n.updated)}` : '';
+  $('#e-done span').textContent = n?.meta.done ? 'Done' : 'Mark done';
   paintTagIdeas();
   $('#e-saved').hidden = !n; // nothing written yet: nothing to have saved
   const s = snap().subjects[chosen()];

@@ -132,6 +132,7 @@ function openActions(uid) {
 
   sheet.replaceChildren(...[
     h('h2', {}, Rich.plain(n.text.title).trim() || Rich.plain(n.text.body).trim().split('\n')[0].slice(0, 80) || 'Note'),
+    h('p', { class: 'small changed' }, `Changed ${ago(n.updated)}`),
     !editing && act(ICON.pin, n.meta.pinned ? 'Unpin' : 'Pin to the top', then(() => setMeta(uid, { pinned: !n.meta.pinned }))),
     !editing && act(ICON.done, n.meta.done ? 'Not done' : 'Done', () => back(() => tick(uid))),
     !editing && act(ICON.subject, 'Subject…', () => openPicker(subjectOf(n), (s) => { setMeta(uid, { subject: s }); render(); }, sheet)),

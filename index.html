@@ -49,8 +49,6 @@
       <button type="button" class="icon" data-back aria-label="Close"><svg viewBox="0 0 24 24"><path d="m15 5-7 7 7 7" /></svg></button>
       <button type="button" id="e-subject" aria-haspopup="dialog"><i class="dot"></i><span></span><svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6" /></svg></button>
       <button type="button" id="e-pin" class="icon" aria-label="Pin"><svg viewBox="0 0 24 24"><path d="M12 17v5" /><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V17h14v-1.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z" /></svg></button>
-      <button type="button" id="e-list" class="icon" aria-label="Checklist" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="m3 6 2 2 3-4" /><path d="m3 17 2 2 3-4" /><path d="M12 6h9M12 17h9" /></svg></button>
-      <button type="button" id="e-done" class="icon" aria-label="Done"><svg viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5" /></svg></button>
       <button type="button" id="e-more" class="icon" aria-label="More"><svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.2" /><circle cx="12" cy="12" r="1.2" /><circle cx="19" cy="12" r="1.2" /></svg></button>
     </header>
     <div class="page">
@@ -62,11 +60,14 @@
       <div id="e-tag-ideas"></div>
       <div class="foot">
         <button type="button" id="e-picture" class="btn"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2" /><circle cx="9" cy="10" r="1.6" /><path d="m4 18 5-4 3 2 4-4 4 4" /></svg>Add a picture</button>
-        <span id="e-when" class="small"></span>
+      </div>
+      <div class="tools">
+        <button type="button" id="e-list" class="btn" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="m3 6 2 2 3-4" /><path d="m3 17 2 2 3-4" /><path d="M12 6h9M12 17h9" /></svg>Checklist</button>
+        <button type="button" id="e-done" class="btn" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5" /></svg><span>Mark done</span></button>
       </div>
       <input id="e-file" type="file" accept="image/*" multiple hidden />
     </div>
-    <button type="button" id="e-save" aria-label="Back to your notes"><span id="e-saved">✓ Saved</span><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5" /><rect x="14" y="3" width="7" height="7" rx="1.5" /><rect x="3" y="14" width="7" height="7" rx="1.5" /><rect x="14" y="14" width="7" height="7" rx="1.5" /></svg></button>
+    <button type="button" id="e-save" aria-label="Back to your notes"><span id="e-saved">Saved</span><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5" /><rect x="14" y="3" width="7" height="7" rx="1.5" /><rect x="3" y="14" width="7" height="7" rx="1.5" /><rect x="14" y="14" width="7" height="7" rx="1.5" /></svg></button>
   </dialog>
 
   <dialog id="picker" class="sheet" aria-label="Subject">

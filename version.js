@@ -1,1 +1,1 @@
-window.NOTEWALL_VERSION = '0.9.9';
+window.NOTEWALL_VERSION = '0.9.10';

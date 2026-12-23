@@ -1,6 +1,6 @@
 // Opens the page at once, with or without a connection: every file of a version
 // is fetched together when that version is installed, so they always match.
-const VERSION = '0.9.12-158e4210'; // set by scripts/build-phone.js
+const VERSION = '0.9.13-0f51d7d2'; // set by scripts/build-phone.js
 const CACHE = `nw-page-${VERSION}`;
 const FILES = ['./', 'styles.css', 'theme.js', 'config.js', 'version.js', 'links.js', 'rich.js', 'rich.css', 'merge.js', 'sync.js', 'app.js', 'actions.js', 'settings.js', 'start.js', 'manifest.webmanifest', 'icon-192.png', 'privacy.html'];
 

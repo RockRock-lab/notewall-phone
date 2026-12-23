@@ -34,7 +34,7 @@ function openSettings(at) {
 }
 $('#settings-open').addEventListener('click', () => openSettings());
 $('#sync').addEventListener('click', () => openSettings('#account-sync'));
-$('#s-version').textContent = window.NOTEWALL_VERSION || '';
+$('#s-version').textContent = (window.NOTEWALL_VERSION || '').replace(/^0\./, ''); // 0.9.13 reads 9.13
 
 $('#account-sync').addEventListener('click', () => { if (Sync.status.needSignIn) Sync.signIn(); else Sync.now(); });
 $('#account-out').addEventListener('click', () => {

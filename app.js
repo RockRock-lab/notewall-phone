@@ -498,9 +498,9 @@ function openPicker(current, pick, from) {
 }
 E.subject.addEventListener('click', () => openPicker(chosen(), choose));
 
-const swatches = (now, pick) => COLORS.map((c) => h('button', {
+const swatches = (now, pick) => [...COLORS.map((c) => h('button', {
   type: 'button', class: 'swatch', color: c, 'aria-label': `Colour ${c}`, 'aria-pressed': String(c === now), onclick: () => pick(c),
-}));
+})), ColorPick.swatch(now, COLORS, pick)];
 function paintColors() { $('#p-colors').replaceChildren(...swatches(newColor, (c) => { newColor = c; paintColors(); })); }
 $('#p-new').addEventListener('click', () => {
   const used = new Set(subjects().map((s) => s.color));
